@@ -1,5 +1,10 @@
-<?xml version='1.0' encoding='utf8'?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <application android:label="Bản đồ Đạo Tặc" android:icon="@drawable/ic_atlas" android:theme="@style/AtlasTheme" android:allowBackup="false" android:supportsRtl="true">
-        </application>
+        <activity android:name=".AtlasActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN"/>
+                <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+        </activity>
+    </application>
 </manifest>
