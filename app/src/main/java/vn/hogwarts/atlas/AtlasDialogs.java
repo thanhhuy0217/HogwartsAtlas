@@ -44,21 +44,6 @@ final class AtlasDialogs {
     private void note(LinearLayout col,String text){
         TextView v=ui.text(text,14,AtlasActivity.MUTED,false);ui.pad(v,0,4,0,5);col.addView(v);
     }
-    void legend(){
-        LinearLayout col=content();
-        String[] glyphs={"","=","×","●","✓"};
-        String[] meanings={"Trống · có thể đặt","Có lớp · đã có lịch học","Bảo trì · tạm đóng","Đã đặt · lịch của bạn","Đang chọn · có trong bảng phòng"};
-        for(int i=0;i<meanings.length;i++){
-            LinearLayout row=ui.row();
-            TextView mark=ui.button(glyphs[i],"mark",i==4?0xffffffff:AtlasPainter.INK,
-                    i==4?AtlasPainter.WINE:AtlasPainter.WASH[i],AtlasPainter.INK);
-            mark.setMinHeight(0);ui.pad(mark,0,0,0,0);row.addView(mark,new LinearLayout.LayoutParams(ui.dp(30),ui.dp(21)));
-            TextView label=ui.text(meanings[i],14,AtlasActivity.INK,false);ui.pad(label,10,3,0,3);
-            row.addView(label);col.addView(row,new LinearLayout.LayoutParams(-1,ui.dp(35)));
-        }
-        note(col,"Chạm hoặc kéo mép có tên khu để mở từng nếp. Bậc thang ở Tiền sảnh mở tầng hầm. Chạm một ô để chọn phòng, chạm lại để bỏ chọn. Dùng hai ngón tay để phóng to và đọc số phòng. Dấu chân mực dẫn từ Đại Sảnh tới phòng đã chọn.");
-        show("legend",new AlertDialog.Builder(host).setTitle("Chú thích bản đồ").setView(scroll(col)).setNeutralButton("Trải tất cả",(d,w)->host.map.spread()).setPositiveButton("Đóng",null));
-    }
     void filters(){filterForm(state.type,state.status);}
     private RadioGroup choices(LinearLayout col,String heading,String[] options,int initial) {
         note(col,heading);RadioGroup group=new RadioGroup(host);col.addView(group);
@@ -195,7 +180,6 @@ final class AtlasDialogs {
         switch(b.getString("page","")){
             case "detail": if(room!=null)detail(room);break;
             case "confirm": if(room!=null)confirm(room,b.getInt("pendingSlot"));break;
-            case "legend": legend();break;
             case "filters": filterForm(b.getInt("draftType"),b.getInt("draftStatus"));break;
             case "search": searchForm(b.getString("draft",""));break;
             case "bookings": bookings();break;

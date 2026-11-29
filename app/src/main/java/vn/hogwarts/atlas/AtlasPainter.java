@@ -3,6 +3,7 @@ package vn.hogwarts.atlas;
 import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Matrix;
 import android.graphics.RadialGradient;
@@ -21,6 +22,7 @@ final class AtlasPainter {
             WINE=0xff712238, GREEN=0xff4d6750, TEAL=0xff385e65;
     static final int[] WASH={0xffc5d8bd,0xffe7bd79,0xffc4bed0,0xff92bbce};
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Rect viewport = new Rect();
     private final Path path = new Path();
     private final Picture plate = new Picture();
     private final Bitmap overviewPlate;
@@ -33,7 +35,7 @@ final class AtlasPainter {
 
     void drawRoomOverview(Canvas canvas,AtlasState state){
         if(!overviewValid){
-            draw(overviewCanvas,state,null,1,1,spread,state.slot,1,false);
+            draw(overviewCanvas,state,null,1,1,spread,state.slot,1,false,false);
             overviewValid=true;
         }
         canvas.drawBitmap(overviewRooms,null,plateBounds,paperPaint);
@@ -501,12 +503,16 @@ final class AtlasPainter {
                 tx+half+4,ty-5,tx+half,ty+4,tx-half,ty+4);
         label(c,w.name,tx,ty,13.5f,BOLD,ink);
     }
-    void draw(Canvas c,AtlasState state,Campus.Room focus,float trail,float zoom,float[] opened,int oldSlot,float phase,boolean showStaircase){
-        if(zoom<=1.5f)c.drawBitmap(overviewPlate,null,plateBounds,paperPaint);
+    void draw(Canvas c,AtlasState state,Campus.Room focus,float trail,float zoom,float[] opened,int oldSlot,float phase,boolean showStaircase,boolean moving){
+        if(moving || zoom<3.1f)c.drawBitmap(overviewPlate,null,plateBounds,paperPaint);
         else c.drawPicture(plate);
+        c.getClipBounds(viewport);
+        boolean filtered=state.type>=0||state.status>=0||!state.query.isEmpty();
         for(Campus.Wing wing:state.campus.wings){
+            // Include the observatory rotunda, roof ornaments and dungeon stair tab.
+            if(!viewport.intersects((int)wing.x-60,(int)wing.y-40,
+                    (int)(wing.x+wing.w)+32,(int)(wing.y+wing.h)+16))continue;
             float t=opened[wing.index];
-            boolean filtered=state.type>=0||state.status>=0||!state.query.isEmpty();
             boolean matched=!filtered;
             if(t>0){
                 c.save();
@@ -516,7 +522,9 @@ final class AtlasPainter {
                 c.drawPicture(plans[wing.index]);
                 for(int i=0;i<wing.rooms.size();i++){
                     Campus.Room r=wing.rooms.get(i);
-                    boolean visible=state.matches(r);matched|=visible;
+                    boolean visible=!filtered || state.matches(r);matched|=visible;
+                    if(r.x+r.width+2<viewport.left || r.x-2>viewport.right
+                            || r.y+r.height+2<viewport.top || r.y-2>viewport.bottom)continue;
                     int status=state.status(r,state.slot);
                     int old=phase<1 ? state.status(r,oldSlot) : status;
                     int wash=old==status ? WASH[status] : android.graphics.Color.argb(255,

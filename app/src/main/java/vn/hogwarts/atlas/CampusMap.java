@@ -139,7 +139,10 @@ final class CampusMap extends View {
         boolean fullPlan=camera.zoom<=1.5f && focused==null && state.selected.isEmpty() && phase>=1;
         for(float amount:leafAmount)fullPlan &= amount==1;
         if(fullPlan)painter.drawRoomOverview(canvas,state);
-        else painter.draw(canvas,state,focused,trail,camera.zoom,leafAmount,oldSlot,phase,showStaircase);
+        else {
+            boolean moving=(pointerA!=-1 && (dragged || usedMultiple)) || (animation!=null && animation.isRunning());
+            painter.draw(canvas,state,focused,trail,camera.zoom,leafAmount,oldSlot,phase,showStaircase,moving);
+        }
         if(coverAmount==0 && state.selected.isEmpty() && hasWindowFocus() && isShown()
                 && camera.screenX(311)>0 && camera.screenX(220)<getWidth()
                 && camera.screenY(448)>0 && camera.screenY(370)<getHeight()){
@@ -248,6 +251,7 @@ final class CampusMap extends View {
                 if(turning && grip!=null)setLeaf(grip,isOpen(grip));
                 turning=false;grip=null;
                 pointerA = pointerB = -1;
+                invalidate();
                 getParent().requestDisallowInterceptTouchEvent(false);
                 return true;
             default:

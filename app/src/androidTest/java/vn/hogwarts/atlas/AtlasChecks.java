@@ -80,6 +80,15 @@ public final class AtlasChecks extends Instrumentation {
     }
     private void walkthrough(){
         stage("overview");check(main(()->!current.map.folded && current.map.openMask==Campus.ALL_LEAVES),"starts with all room plans visible");
+        int mapHeight=main(()->current.map.getHeight());
+        click("legend");pause();
+        check(main(()->tagged("legend-panel").isShown() && current.map.getHeight()==mapHeight
+                && tagged("legend-panel").getHeight()<mapHeight/3),"compact legend overlays the map");
+        tapRoom("TV-103",0);
+        check(selected("TV-103"),"map remains interactive beside legend");
+        tapRoom("TV-103",0);
+        click("legend");
+        check(!main(()->tagged("legend-panel").isShown()),"legend toggles closed");
         tapRoom("TL-126",-1);
         check(selected("TL-126") && main(()->current.map.camera.zoom)==1,"select southeast library room from overview");
         tapRoom("TL-126",0);
@@ -120,7 +129,7 @@ public final class AtlasChecks extends Instrumentation {
         click("search");setSearchText(ROOM);dialogContains(ROOM);SystemClock.sleep(1250);
         check(selected(ROOM) && main(()->current.map.isOpen(current.state.campus.wings[Campus.DUNGEON])),"direct search unfolds correct basement");
         click("remove-"+ROOM);click("clear");click("sheet");click("reset");waitTurn();
-        click("legend");pause();dialog("Đóng");
+        click("legend");pause();click("legend");
         stage("pinch");float[] center=position(ROOM,0);pinch(center,2.6f);pause();
         float[] after=position(ROOM,0);
         check(main(()->current.map.camera.zoom)>2.55f && Math.abs(center[0]-after[0])<6 && Math.abs(center[1]-after[1])<6,"real focal pinch");
@@ -146,8 +155,10 @@ public final class AtlasChecks extends Instrumentation {
         click("filters");dialog("Đã đặt");dialog("Áp dụng");pause();
         check(main(()->current.state.count())==0,"empty filter");
         click("clear");pause();
-        stage("rotation");rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);stage("landscape");
+        click("legend");stage("rotation");rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);stage("landscape");
         check(selected(ROOM)&&main(()->current.expanded && current.map.isOpen(current.state.campus.wings[Campus.LIBRARY]) && current.map.isOpen(current.state.campus.wings[Campus.DUNGEON])),"selection, sheet and leaves restored");
+        check(main(()->tagged("legend-panel").isShown()),"legend restored after rotation");
+        click("legend");
         click("detail-"+ROOM);pause();
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);dialog("Đóng");
         click("search");pause();setSearchText("doc duoc");dialog("Lọc bản đồ");pause();
@@ -155,7 +166,8 @@ public final class AtlasChecks extends Instrumentation {
         click("clear");click("bookings");pause();dialogContains(ROOM);pause();dialog("Đóng");
         if(!demo){
             click("reset");SystemClock.sleep(400);
-            click("legend");dialog("Trải tất cả");waitTurn();
+            click("legend");click("spread");waitTurn();
+            check(!main(()->tagged("legend-panel").isShown()),"spread dismisses legend");
             check(main(()->current.map.openMask)==Campus.ALL_LEAVES,"all rooms accessible on one surface");
             Campus.Wing tower=current.state.campus.wings[Campus.ASTRONOMY];
             float[] court=world(tower.mid(),tower.y+tower.h/2f);

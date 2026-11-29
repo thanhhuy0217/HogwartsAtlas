@@ -9,6 +9,7 @@ import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.widget.FrameLayout;
+import android.widget.GridLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -26,6 +27,7 @@ public final class AtlasActivity extends Activity {
     private android.animation.ValueAnimator clockMotion;
     private int shownSlot=-1;
     private LinearLayout sheet, header;
+    private GridLayout legend;
     private boolean landscape;
     boolean expanded;
     String storeName="hogwarts-schedule";
@@ -57,13 +59,20 @@ public final class AtlasActivity extends Activity {
         canvasArea.setBackgroundColor(AtlasPainter.PAPER);
         layout.addView(canvasArea,landscape?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
         map=new CampusMap(this,state,room->{state.toggle(room); if(state.selected.contains(room.id))map.trail(room);else map.clearFocusRing(); refresh();});
-        canvasArea.addView(map,new LinearLayout.LayoutParams(-1,0,1));
+        FrameLayout mapFrame=new FrameLayout(this);
+        canvasArea.addView(mapFrame,new LinearLayout.LayoutParams(-1,0,1));
+        mapFrame.addView(map);
+        legend=buildLegend();
+        FrameLayout.LayoutParams keyPosition=new FrameLayout.LayoutParams(-2,-2,Gravity.BOTTOM|Gravity.START);
+        keyPosition.setMargins(ui.dp(8),0,ui.dp(8),ui.dp(6));
+        mapFrame.addView(legend,keyPosition);
         LinearLayout tools=ui.row();
         ui.pad(tools,8,0,8,0);
         tools.setBackgroundColor(0xff482e34);
         canvasArea.addView(tools,new LinearLayout.LayoutParams(-1,ui.dp(48)));
         mapTool(tools,R.drawable.atlas_fold,"Gấp/mở","fold",()->map.fold(!map.folded,true),true);
-        mapTool(tools,R.drawable.atlas_key,"Chú thích","legend",()->dialogs.legend(),true);
+        mapTool(tools,R.drawable.atlas_key,"Chú thích","legend",()->setLegendOpen(!legend.isShown()),true);
+        setLegendOpen(saved!=null && (saved.getBoolean("legendOpen") || "legend".equals(saved.getString("page"))));
         tools.addView(new View(this),new LinearLayout.LayoutParams(0,1,1));
         mapTool(tools,R.drawable.atlas_minus,"Thu nhỏ","out",()->map.stepZoom(.67f),false);
         mapTool(tools,R.drawable.atlas_plus,"Phóng to","in",()->map.stepZoom(1.5f),false);
@@ -76,6 +85,43 @@ public final class AtlasActivity extends Activity {
         map.fold(saved!=null && saved.getBoolean("folded"),false);
         refresh();
         if(saved!=null) dialogs.restore(saved);
+    }
+    private void setLegendOpen(boolean open){
+        legend.setVisibility(open?View.VISIBLE:View.GONE);
+        View button=findViewById(android.R.id.content).findViewWithTag("legend");
+        button.setSelected(open);
+        button.setContentDescription(open?"Đóng chú thích":"Mở chú thích");
+    }
+    private GridLayout buildLegend(){
+        GridLayout panel=new GridLayout(this);
+        panel.setColumnCount(3);
+        panel.setAlignmentMode(GridLayout.ALIGN_BOUNDS);
+        panel.setTag("legend-panel");
+        panel.setClickable(true);
+        panel.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        panel.setBackground(ui.shape(BG,10,BORDER));
+        panel.setElevation(ui.dp(3));
+        ui.pad(panel,8,3,8,3);
+        String[] marks={"","=","×","●","✓"};
+        for(int i=0;i<marks.length;i++){
+            LinearLayout item=ui.row();
+            ui.pad(item,4,4,8,4);
+            TextView mark=ui.text(marks[i],12,i==4?BG:AtlasPainter.INK,true);
+            mark.setGravity(Gravity.CENTER);
+            mark.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            mark.setBackground(ui.shape(i==4?WINE:AtlasPainter.WASH[i],2,AtlasPainter.SEPIA));
+            item.addView(mark,new LinearLayout.LayoutParams(ui.dp(18),ui.dp(16)));
+            TextView label=ui.text(i==4?"Đang chọn":Campus.STATES[i],13,INK,false);
+            ui.pad(label,4,0,0,0);
+            item.addView(label);
+            panel.addView(item,new GridLayout.LayoutParams(GridLayout.spec(i/3,GridLayout.CENTER),
+                    GridLayout.spec(i%3,GridLayout.START)));
+        }
+        TextView spread=ui.button("Trải tất cả","spread",WINE,0,0);
+        ui.pad(spread,4,0,4,0);
+        spread.setOnClickListener(v->{setLegendOpen(false);map.spread();});
+        panel.addView(spread,new GridLayout.LayoutParams(GridLayout.spec(1),GridLayout.spec(2)));
+        return panel;
     }
     private void mapTool(LinearLayout row,int icon,String label,String tag,Runnable handler,boolean caption){
         int ivory=0xfffff3d9;
@@ -252,6 +298,7 @@ public final class AtlasActivity extends Activity {
     }
     @Override public void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);state.save(b); b.putBoolean("expanded",expanded);
+        b.putBoolean("legendOpen",legend.getVisibility()==View.VISIBLE);
         b.putInt("leaves",map.openMask);b.putBoolean("folded",map.folded);b.putFloatArray("pose",map.savePose());dialogs.save(b);
     }
 }
