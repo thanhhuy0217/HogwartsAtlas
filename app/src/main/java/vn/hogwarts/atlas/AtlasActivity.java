@@ -80,7 +80,8 @@ public final class AtlasActivity extends Activity {
         layout.addView(canvasArea,landscape?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
         painter=(AtlasPainter)getLastNonConfigurationInstance();
         if(painter==null)painter=new AtlasPainter(getResources(),state.campus);
-        map=new CampusMap(this,state,painter,room->{state.toggle(room); if(state.selected.contains(room.id))map.trail(room); refresh();});
+        map=new CampusMap(this,null);
+        map.bind(state,painter,room->{state.toggle(room); if(state.selected.contains(room.id))map.trail(room); refresh();});
         canvasArea.addView(map,new LinearLayout.LayoutParams(-1,0,1));
         legend=buildLegend(mapWidthDp<275*Math.max(1,config.fontScale)?2:3);
         shell.addView(legend,new FrameLayout.LayoutParams(-2,-2,Gravity.TOP|Gravity.START));
@@ -284,7 +285,38 @@ public final class AtlasActivity extends Activity {
         }
         sheet.removeAllViews();
         View rule=new View(this); rule.setBackgroundColor(BORDER);sheet.addView(rule,new LinearLayout.LayoutParams(-1,ui.dp(1)));
-        LinearLayout tab=ui.row(); ui.pad(tab,16,0,16,0);
+        LinearLayout tab = new LinearLayout(this) {
+            private float downY;
+
+            @Override public boolean onTouchEvent(MotionEvent event) {
+                switch (event.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN:
+                        downY = event.getRawY();
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                        float distance = event.getRawY() - downY;
+                        if (Math.abs(distance) < ui.dp(14)) {
+                            performClick();
+                        } else {
+                            expanded = distance < 0;
+                            buildSheet();
+                        }
+                        return true;
+                    default:
+                        return true;
+                }
+            }
+
+            @Override public boolean performClick() {
+                super.performClick();
+                expanded = !expanded;
+                buildSheet();
+                return true;
+            }
+        };
+        tab.setClickable(true);
+        tab.setGravity(Gravity.CENTER_VERTICAL);
+        ui.pad(tab,16,0,16,0);
         tab.setTag("sheet");tab.setFocusable(true);
         Campus.Room current=state.lastSelected();
         android.widget.ImageView pin=new android.widget.ImageView(this);
@@ -302,18 +334,6 @@ public final class AtlasActivity extends Activity {
         tab.addView(lines,ui.flex());
         tab.addView(ui.text(expanded?"▾":"▴",17,WINE,true));
         sheet.addView(tab,new LinearLayout.LayoutParams(-1,ui.dp(56)));
-        tab.setOnClickListener(v->{expanded=!expanded;buildSheet();});
-        tab.setOnTouchListener(new View.OnTouchListener(){
-            float down;
-            public boolean onTouch(View v,MotionEvent e){
-                if(e.getAction()==MotionEvent.ACTION_DOWN){down=e.getRawY();return true;}
-                if(e.getAction()==MotionEvent.ACTION_UP){
-                    float dy=e.getRawY()-down;
-                    if(Math.abs(dy)<ui.dp(14))v.performClick();
-                    else {expanded=dy<0;buildSheet();}
-                }return true;
-            }
-        });
         if(!landscape) addStatusFilters();
         if(!expanded)return;
         SelectedRoomsList list=new SelectedRoomsList(this,current);

@@ -92,7 +92,22 @@ public final class AtlasChecks extends Instrumentation {
         }
         check(Campus.fold("Độc dược").equals("doc duoc"),"accent-insensitive search");
     }
+    private void verifySheetInput() {
+        boolean handled = main(() -> tagged("sheet").performAccessibilityAction(
+                AccessibilityNodeInfo.ACTION_CLICK, null));
+        check(handled && main(() -> current.expanded), "accessibility click expands sheet");
+
+        Rect handle = main(() -> {
+            Rect bounds = new Rect();
+            tagged("sheet").getGlobalVisibleRect(bounds);
+            return bounds;
+        });
+        drag(handle.centerX(), handle.centerY(), handle.centerX(), handle.bottom);
+        check(main(() -> !current.expanded), "downward swipe collapses sheet");
+    }
+
     private void walkthrough(){
+        if (!demo) verifySheetInput();
         stage("overview");check(main(()->!current.map.folded && current.map.openMask==Campus.ALL_LEAVES),"starts with all room plans visible");
         int mapHeight=main(()->current.map.getHeight());
         click("legend");pause();

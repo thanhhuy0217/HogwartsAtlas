@@ -3,18 +3,19 @@ package vn.hogwarts.atlas;
 import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Canvas;
+import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.animation.DecelerateInterpolator;
 
-final class CampusMap extends View {
+public final class CampusMap extends View {
     interface Listener { void onRoom(Campus.Room room); }
 
     final MapCamera camera = new MapCamera();
-    private final AtlasState state;
-    private final Listener listener;
-    private final AtlasPainter painter;
+    private AtlasState state;
+    private Listener listener;
+    private AtlasPainter painter;
     private final int slop;
     private ValueAnimator animation;
     private int pointerA = -1, pointerB = -1;
@@ -115,16 +116,20 @@ final class CampusMap extends View {
         focused=room;locateStart=android.os.SystemClock.uptimeMillis();invalidate();
     }
 
-    CampusMap(Context context, AtlasState state, AtlasPainter painter, Listener listener) {
-        super(context);
-        this.state = state;
-        displayedSlot=oldSlot=state.slot;
-        this.painter = painter;
-        this.listener = listener;
+    public CampusMap(Context context, AttributeSet attrs) {
+        super(context, attrs);
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setBackgroundColor(AtlasPainter.PAPER);
         setContentDescription("Bản đồ Hogwarts. Chạm một ô để chọn phòng. Dùng hai ngón tay để thu phóng. Có thể tìm phòng trong danh mục.");
+    }
+
+    void bind(AtlasState state, AtlasPainter painter, Listener listener) {
+        this.state = state;
+        this.painter = painter;
+        this.listener = listener;
+        displayedSlot = oldSlot = state.slot;
         setClickable(true);
+        invalidate();
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
@@ -155,6 +160,7 @@ final class CampusMap extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if (state == null) return;
         if(coverAmount==1){
             pausePatrol();
             painter.leaves(canvas,getWidth(),getHeight(),coverAmount);
@@ -198,6 +204,7 @@ final class CampusMap extends View {
     }
 
     @Override public boolean onTouchEvent(MotionEvent e) {
+        if (state == null) return super.onTouchEvent(e);
         if(folded){
             if(e.getActionMasked()==MotionEvent.ACTION_UP){performClick();fold(false,true);}
             return true;

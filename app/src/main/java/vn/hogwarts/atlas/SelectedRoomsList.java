@@ -1,6 +1,8 @@
 package vn.hogwarts.atlas;
 
+import android.content.Context;
 import android.os.Bundle;
+import android.util.AttributeSet;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -11,18 +13,22 @@ import java.util.ArrayList;
 import java.util.Collections;
 
 /** The active room and its schedule share a header. Only visible list rows need views. */
-final class SelectedRoomsList extends ListView {
-    private final ArrayList<String> ids;
-    private final Campus.Room active;
+public final class SelectedRoomsList extends ListView {
+    private final ArrayList<String> ids = new ArrayList<>();
+    private Campus.Room active;
 
-    SelectedRoomsList(AtlasActivity host,Campus.Room active){
-        super(host);
-        this.active=active;
-        ids=new ArrayList<>(host.state.selected);
-        Collections.reverse(ids);
+    public SelectedRoomsList(Context context, AttributeSet attrs) {
+        super(context, attrs);
         setTag("selected-list");
         setItemsCanFocus(true);
         setDivider(null);
+    }
+
+    SelectedRoomsList(AtlasActivity host,Campus.Room active){
+        this((Context) host, null);
+        this.active=active;
+        ids.addAll(host.state.selected);
+        Collections.reverse(ids);
         host.ui.pad(this,8,0,8,0);
 
         LinearLayout header=host.ui.column();

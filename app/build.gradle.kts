@@ -7,7 +7,7 @@ android {
     defaultConfig {
         applicationId = "vn.hogwarts.atlas"
         minSdk = 24
-        targetSdk = 35
+        targetSdk = 37
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "vn.hogwarts.atlas.AtlasChecks"
