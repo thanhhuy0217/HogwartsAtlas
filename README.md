@@ -70,7 +70,7 @@ Lớp vẽ tái sử dụng `Paint`, `Path`, vùng cắt và dữ liệu hình h
 
 Bộ kiểm thử dùng kho đặt phòng riêng, gửi cử chỉ thật qua Android Instrumentation và kiểm tra kết quả qua giao diện cùng trạng thái ứng dụng. Kết quả thành công in ra `PASS`.
 
-[Xem video thao tác trên Pixel 8](docs/demo.mp4) · [Xem toàn cảnh](docs/ban-do.png) · [Bìa gấp](docs/bia-gap.png) · [Lịch phòng](docs/lich-phong.png)
+[Xem video thao tác trên Pixel 8](https://www.youtube.com/watch?v=_Y49Iexsll8) · [Xem toàn cảnh](docs/ban-do.png) · [Bìa gấp](docs/bia-gap.png) · [Lịch phòng](docs/lich-phong.png)
 
 <details>
 <summary>Thông tin tranh minh họa</summary>
