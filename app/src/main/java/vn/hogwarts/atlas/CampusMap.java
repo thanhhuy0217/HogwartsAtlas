@@ -33,7 +33,7 @@ final class CampusMap extends View {
         patrolFramePending=false;
         lastPatrolFrame=0;
     }
-    private float[] pendingPose;
+    private float[] pendingPose,animationTarget;
     private ValueAnimator foldAnimation;
     private float coverAmount;
     private int displayedSlot, oldSlot;
@@ -128,6 +128,7 @@ final class CampusMap extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        if(pendingPose==null && animation!=null && animation.isRunning())pendingPose=animationTarget;
         cancelAnimation();
         camera.resize(w, h);
         if (pendingPose != null && w > 0 && h > 0) {
@@ -136,7 +137,13 @@ final class CampusMap extends View {
         }
     }
 
-    float[] savePose() {
+    float[] savePose(){
+        if(pendingPose!=null)return pendingPose;
+        if(pendingLocate!=null && focused!=null)return new float[]{arrivalZoom(focused),focused.cx(),focused.cy()};
+        if(animation!=null && animation.isRunning())return animationTarget;
+        return currentPose();
+    }
+    private float[] currentPose() {
         return new float[]{camera.zoom, camera.worldX(getWidth() / 2f), camera.worldY(getHeight() / 2f)};
     }
 
@@ -321,6 +328,9 @@ final class CampusMap extends View {
         animateTo(1, camera.overviewX(), Campus.HEIGHT / 2);
     }
 
+    private float arrivalZoom(Campus.Room room){
+        return Math.max(camera.zoom,Math.max(3.4f,roomZoom(Math.min(room.width,room.height))));
+    }
     void locate(Campus.Room room) {
         stopLocate();cancelAnimation();
         boolean reveal=folded || !isOpen(room.wing);
@@ -332,7 +342,7 @@ final class CampusMap extends View {
         if((reveal || showStaircase) && camera.zoom>1.6f)animateTo(1,camera.overviewX(),Campus.HEIGHT/2);
         pendingLocate=()->{
             pendingLocate=null;
-            animateTo(Math.max(camera.zoom, Math.max(3.4f, roomZoom(Math.min(room.width, room.height)))), room.cx(), room.cy());
+            animateTo(arrivalZoom(room),room.cx(),room.cy());
         };
         long delay=reveal?670:35;
         if(room.wing.index==Campus.DUNGEON && camera.zoom<1.6f)delay=1050;
@@ -348,7 +358,8 @@ final class CampusMap extends View {
 
     private void animateTo(float zoom, float wx, float wy) {
         cancelAnimation();
-        float[] start = savePose();
+        float[] start = currentPose();
+        animationTarget=new float[]{zoom,wx,wy};
         animation = ValueAnimator.ofFloat(0, 1);
         animation.setDuration(300);
         animation.setInterpolator(new DecelerateInterpolator());

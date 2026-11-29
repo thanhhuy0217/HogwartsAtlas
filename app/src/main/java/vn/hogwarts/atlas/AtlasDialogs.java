@@ -82,8 +82,8 @@ final class AtlasDialogs {
                 View row=super.getView(index,recycled,parent);
                 Campus.Room room=getItem(index);
                 TextView title=row.findViewById(android.R.id.text1),meta=row.findViewById(android.R.id.text2);
-                title.setText(room.id+"   "+room.name);title.setTextSize(15);title.setTextColor(AtlasActivity.INK);
-                meta.setText(room.wing.name+"  ·  "+Campus.STATES[state.status(room,state.slot)]);
+                title.setText(host.getString(R.string.room_search_result,room.id,room.name));title.setTextSize(15);title.setTextColor(AtlasActivity.INK);
+                meta.setText(host.getString(R.string.room_label,room.wing.name,Campus.STATES[state.status(room,state.slot)]));
                 meta.setTextSize(12);meta.setTextColor(AtlasActivity.MUTED);
                 return row;
             }
@@ -160,7 +160,7 @@ final class AtlasDialogs {
                 .setNegativeButton("Quay lại",(d,w)->detail(room)).setPositiveButton("Xác nhận",(d,w)->{
                     if(cancel)state.cancel(room,at);
                     else if(!state.book(room,at)){detail(room);return;}
-                    state.slot=at;host.locate(room);
+                    state.slot=at;host.showRoom(room);
                     Toast.makeText(host,cancel?"Đã hủy lịch "+room.id:"Đã đặt "+room.id,Toast.LENGTH_SHORT).show();
                 }));
     }

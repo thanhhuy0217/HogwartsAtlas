@@ -1,0 +1,4 @@
+<resources>
+    <string name="room_label">%1$s · %2$s</string>
+    <string name="room_search_result">%1$s  %2$s</string>
+</resources>

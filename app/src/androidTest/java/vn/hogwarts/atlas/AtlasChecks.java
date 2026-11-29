@@ -192,6 +192,8 @@ public final class AtlasChecks extends Instrumentation {
             for(int i=101;i<110;i++)tapRoom("TV-"+i,0);
             check(main(()->tagged("selected-list").canScrollVertically(1)),"long sheet scrolls");
             verifyMapState();
+            verifyBookingFilters();
+            verifyLongSelection();
         }
     }
     private void verifyMapState(){
@@ -207,17 +209,17 @@ public final class AtlasChecks extends Instrumentation {
         int status=main(()->current.state.status(room,current.state.slot));
         check(roomFill(room)==AtlasPainter.WASH[status],"clearing filters restores the original fill");
 
-        runOnMainSync(()->tagged("selected-list").scrollTo(0,current.ui.dp(48)));
-        int scrollY=main(()->tagged("selected-list").getScrollY());
+        int offset=main(()->current.ui.dp(48));
+        runOnMainSync(()->roomList().setSelectionFromTop(0,-offset));
+        waitForIdleSync();
         click("slot");
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);
         dialog(Campus.SLOTS[2]);waitTurn();
         check(main(()->current.state.slot)==2,"open time picker survives rotation");
-        check(scrollY>0,"expanded room list scrolled before rotation");
+        check(main(()->roomList().getFirstVisiblePosition()==0 && roomList().getChildAt(0).getTop()==-offset),"changing slot preserves the list position");
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);
-        runOnMainSync(()->tagged("selected-list").scrollTo(0,scrollY));
         rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);
-        check(main(()->tagged("selected-list").getScrollY())==scrollY,"room list restores its scroll position");
+        check(main(()->roomList().getFirstVisiblePosition()==0 && roomList().getChildAt(0).getTop()==-offset),"room list restores its scroll position");
         rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);
 
         runOnMainSync(()->current.locate(room));
@@ -225,6 +227,65 @@ public final class AtlasChecks extends Instrumentation {
         SystemClock.sleep(2250);
         check(!selected(room.id) && main(()->current.map.camera.zoom)==1,
                 "removing a room cancels its delayed camera move");
+    }
+    private android.widget.ListView roomList(){
+        return (android.widget.ListView)tagged("selected-list");
+    }
+    private void verifyViewport(){
+        check(main(()->{
+            Rect visible=new Rect();
+            for(String tag:new String[]{"fold","legend","out","in","reset"}){
+                View button=tagged(tag);
+                if(button==null || !button.getGlobalVisibleRect(visible)
+                        || visible.width()!=button.getWidth() || visible.height()!=button.getHeight())return false;
+            }
+            return current.map.getWidth()>0 && current.map.getHeight()>0;
+        }),"map and all five toolbar actions fit the viewport");
+        if(main(()->current.getResources().getConfiguration().orientation)==Configuration.ORIENTATION_PORTRAIT)
+            check(main(()->current.map.getHeight()>=roomList().getHeight()),"expanded sheet reserves space for the map");
+    }
+    private void verifyBookingFilters(){
+        Campus.Room room=main(()->{
+            for(Campus.Room r:current.state.campus.rooms)
+                if(current.state.status(r,0)==0)return r;
+            throw new AssertionError("expected an available room");
+        });
+        click("slot");dialog(Campus.SLOTS[0]);waitTurn();
+        runOnMainSync(()->current.locate(room));
+        rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);
+        check(main(()->{
+            MapCamera c=current.map.camera;
+            return c.zoom>=3.4f && c.screenX(room.cx())>=0 && c.screenX(room.cx())<c.width
+                    && c.screenY(room.cy())>=0 && c.screenY(room.cy())<c.height;
+        }),"rotation completes navigation to the requested room");
+        verifyViewport();
+        rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);
+        verifyViewport();
+        click("status-0");int available=main(()->current.state.count());
+        click("book-0");dialog("Xác nhận");waitTurn();
+        check(main(()->current.state.status==0 && current.state.count()==available-1
+                && current.state.status(current.state.campus.byId.get(room.id),0)==3 && current.state.selected.contains(room.id)),
+                "booking updates availability without clearing filters or selection");
+        click("status-3");int booked=main(()->current.state.count());
+        click("book-0");dialog("Xác nhận");waitTurn();
+        check(main(()->current.state.status==3 && current.state.count()==booked-1
+                && current.state.status(current.state.campus.byId.get(room.id),0)==0),"cancel updates the active booked filter");
+        click("clear");
+    }
+    private void verifyLongSelection(){
+        runOnMainSync(()->{
+            current.state.selected.clear();
+            for(Campus.Room r:current.state.campus.rooms)current.state.selected.add(r.id);
+            current.refresh();
+        });
+        waitForIdleSync();
+        check(main(()->roomList().getCount()==150 && roomList().getChildCount()<10),"150 selected rooms only create visible rows");
+        runOnMainSync(()->roomList().setSelection(149));
+        waitForIdleSync();
+        String oldest=main(()->current.state.campus.rooms.get(0).id);
+        click("remove-"+oldest);
+        check(!selected(oldest) && main(()->roomList().getCount()==149 && roomList().getFirstVisiblePosition()>135),
+                "removing a recycled row keeps the correct room and scroll position");
     }
     private int roomFill(Campus.Room room){
         return main(()->{

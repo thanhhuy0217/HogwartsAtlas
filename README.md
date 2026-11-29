@@ -20,8 +20,8 @@ APK debug nằm ở `app/build/outputs/apk/debug/app-debug.apk`.
 - Chạm tên tòa nhà để gấp hoặc mở mặt bằng của khu đó. Tách hoặc chụm hai ngón quanh vị trí muốn xem, kéo một ngón để di chuyển. Chạm một ô để chọn phòng và thấy dấu chân từ Đại Sảnh. Chạm lần nữa để bỏ chọn.
 - Ở màn hình dọc, chạm **Trống**, **Có lớp**, **Bảo trì** hoặc **Đã đặt** bên dưới bản đồ để lọc nhanh. Chạm lại cùng trạng thái để bỏ lọc.
 - Mở **Tìm phòng**. Gõ tên tòa, tên môn hoặc mã phòng, có thể bỏ dấu tiếng Việt. Chạm một kết quả để định vị, hoặc nhấn **Lọc bản đồ** để xem tất cả kết quả ngay trên sơ đồ. **Bộ lọc** kết hợp loại phòng và trạng thái trong khung giờ đang xem. **Xóa lọc** khôi phục toàn bộ phòng.
-- Chạm hoặc vuốt thanh **Phòng đã chọn**. Chạm mã để định vị, **×** để bỏ chọn hoặc **Lịch phòng** để xem sức chứa và cả bốn khung giờ. Lịch có lớp và phòng bảo trì không nhận đặt. Nhấn **Đặt phòng** ở một giờ trống rồi **Xác nhận**. Mở **Lịch của tôi** để xem hoặc hủy một lịch đã đặt.
-- **Gấp/mở** đưa về bìa giấy in tên Moony, Wormtail, Padfoot và Prongs. Chạm vào bìa để mở. **Toàn cảnh** đưa camera về vừa khung bằng hoạt ảnh và giữ lựa chọn cùng bộ lọc. **Chú thích** mở bảng ký hiệu hai hàng ở góc dưới bản đồ. Bạn vẫn có thể kéo và chọn phòng bên ngoài bảng. Nhấn lại để đóng, hoặc chọn **Trải tất cả** để mở cả sáu khu và trở về toàn cảnh.
+- Chạm hoặc vuốt thanh **Phòng đã chọn**. Chạm mã để định vị, **×** để bỏ chọn hoặc **Lịch phòng** để xem sức chứa và cả bốn khung giờ. Lịch có lớp và phòng bảo trì không nhận đặt. Nhấn **Đặt phòng** ở một giờ trống rồi **Xác nhận**. Khi đặt hoặc hủy, bộ lọc đang dùng được giữ và số phòng phù hợp được cập nhật theo trạng thái mới. Mở **Lịch của tôi** để xem hoặc hủy một lịch đã đặt.
+- **Gấp/mở** đưa về bìa giấy in tên Moony, Wormtail, Padfoot và Prongs. Chạm vào bìa để mở. **Toàn cảnh** đưa camera về vừa khung bằng hoạt ảnh và giữ lựa chọn cùng bộ lọc. **Chú thích** mở bảng ký hiệu ở góc dưới bản đồ. Trên màn hình hẹp, bảng có thể chuyển sang hai cột hoặc sang vùng điều khiển để chừa chỗ xem phòng. Bạn vẫn có thể kéo và chọn phòng bên ngoài bảng. Nhấn lại để đóng, hoặc chọn **Trải tất cả** để mở cả sáu khu và trở về toàn cảnh.
 - Bộ lọc làm mờ các phòng ngoài điều kiện và giữ danh sách đang chọn. Phòng đã chọn nằm ngoài bộ lọc có nền đỏ nhạt và vẫn có dấu ✓. Chạm lại phòng đó để bỏ chọn. Định vị một mục ngoài điều kiện sẽ xóa bộ lọc để hiện rõ phòng.
 
 ## Dữ liệu và kiến trúc
@@ -59,7 +59,7 @@ Khi xoay màn hình, Activity mới dùng lại bản khắc, mặt bằng và �
 
 Lớp vẽ tái sử dụng `Paint`, `Path`, vùng cắt và dữ liệu hình học. Khi Mrs Norris tuần tra trong vùng nhìn thấy, bản đồ cập nhật mỗi 80 ms. Chọn phòng, gấp bản đồ hoặc chuyển cửa sổ sẽ dừng tuần tra. Các hoạt ảnh chỉ đường và đổi màu theo ca chạy trong thời gian giới hạn.
 
-`LinkedHashSet` giữ mã phòng đã chọn theo thứ tự và chống trùng. Mỗi lịch đã đặt được lưu trong `SharedPreferences` với khóa gồm mã phòng và khung giờ. Khi xoay máy, Bundle lưu lựa chọn, tìm kiếm, bộ lọc, giờ học, trạng thái gấp/mở và Bottom Sheet, vị trí cuộn của danh sách, mức zoom, tâm nhìn và hộp thoại đang mở, kể cả bảng chọn giờ học. Chế độ ngang chuyển bảng điều khiển sang trái để nhường không gian cho bản đồ.
+`LinkedHashSet` giữ mã phòng đã chọn theo thứ tự và chống trùng. Mỗi lịch đã đặt được lưu trong `SharedPreferences` với khóa gồm mã phòng và khung giờ. Khi xoay máy, Bundle lưu lựa chọn, tìm kiếm, bộ lọc, giờ học, trạng thái gấp/mở và Bottom Sheet, vị trí cuộn của danh sách, mức zoom, tâm nhìn và hộp thoại đang mở, kể cả bảng chọn giờ học. Danh sách phòng đã chọn tái sử dụng hàng khi cuộn. Ở màn hình dọc, danh sách mở rộng dùng tối đa một nửa phần chiều cao dành cho bản đồ và danh sách. Khi chiều ngang hẹp, năm công cụ bản đồ chuyển sang dạng biểu tượng để vẫn thao tác được. Khi xoay máy giữa lúc định vị, bản đồ mở ở phòng đích. Chế độ ngang chuyển bảng điều khiển sang trái để nhường không gian cho bản đồ.
 
 ## Kiểm thử và minh họa
 
