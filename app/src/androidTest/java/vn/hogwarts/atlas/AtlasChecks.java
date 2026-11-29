@@ -71,11 +71,25 @@ public final class AtlasChecks extends Instrumentation {
                         "whole room visible at overview "+r.id);
             }
         }
+        Campus.Wing library=c.wings[Campus.LIBRARY];
+        check(c.leafAt(library.x+3,library.y-12,Campus.ALL_LEAVES)==null,"empty space beside a label is free to pan");
+        check(c.leafAt(library.mid()+library.tabHalfWidth+3,library.y-12,Campus.ALL_LEAVES)==library,"pointed tip of a label opens its wing");
+        check(c.leafAt(Campus.STAIR_X+46,Campus.STAIR_Y,Campus.ALL_LEAVES)==c.wings[Campus.DUNGEON],"edge of the staircase label opens the basement");
         MapCamera camera=new MapCamera();camera.resize(520,650);camera.pinch(2,200,350,210,370);
         check(Math.abs(camera.screenX(200)-210)<.01 && Math.abs(camera.screenY(350)-370)<.01,"moving pinch focus");
         camera.pinch(60,210,370,210,370);camera.pan(100000,-100000);
         check(camera.zoom==MapCamera.MAX_ZOOM&&camera.tx==0&&camera.screenY(650)>=camera.height*.25f,"constrained zoom and pan");
         camera.pinch(.0001f,210,370,210,370);check(camera.zoom==1,"minimum zoom");
+        for(float zoom:new float[]{2.25f,MapCamera.MAX_ZOOM}){
+            for(Campus.Room room:c.rooms){
+                camera.center(zoom,room.cx(),room.cy());
+                camera.pan(19,-23);
+                float edge=camera.worldX(camera.screenX(room.x+room.width-.1f));
+                float wall=camera.worldX(camera.screenX(room.x+room.width+.5f));
+                float cy=camera.worldY(camera.screenY(room.cy()));
+                check(c.hit(edge,cy)==room && c.hit(wall,cy)==null,"transformed edge and wall "+room.id);
+            }
+        }
         check(Campus.fold("Độc dược").equals("doc duoc"),"accent-insensitive search");
     }
     private void walkthrough(){
@@ -177,7 +191,52 @@ public final class AtlasChecks extends Instrumentation {
                     "courtyard tap preserves zoom and selection");
             for(int i=101;i<110;i++)tapRoom("TV-"+i,0);
             check(main(()->tagged("selected-list").canScrollVertically(1)),"long sheet scrolls");
+            verifyMapState();
         }
+    }
+    private void verifyMapState(){
+        Campus.Room room=current.state.campus.byId.get("TV-104");
+        check(roomFill(room)==AtlasPainter.WINE,"cached map shows the selected fill");
+        click("filters");dialog("Thư viện");dialog("Áp dụng");waitTurn();
+        check(roomFill(room)==AtlasPainter.MUTED_WINE,"selection outside the filter keeps a distinct muted fill");
+        tapRoom(room.id,0);
+        check(!selected(room.id) && roomFill(room)==0xffe6dac0,"filtered selection can be removed on the map");
+        tapRoom(room.id,0);
+        check(!selected(room.id),"a filtered room cannot be added");
+        click("clear");waitTurn();
+        int status=main(()->current.state.status(room,current.state.slot));
+        check(roomFill(room)==AtlasPainter.WASH[status],"clearing filters restores the original fill");
+
+        runOnMainSync(()->tagged("selected-list").scrollTo(0,current.ui.dp(48)));
+        int scrollY=main(()->tagged("selected-list").getScrollY());
+        click("slot");
+        rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);
+        dialog(Campus.SLOTS[2]);waitTurn();
+        check(main(()->current.state.slot)==2,"open time picker survives rotation");
+        check(scrollY>0,"expanded room list scrolled before rotation");
+        rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);
+        runOnMainSync(()->tagged("selected-list").scrollTo(0,scrollY));
+        rotate(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,Configuration.ORIENTATION_LANDSCAPE);
+        check(main(()->tagged("selected-list").getScrollY())==scrollY,"room list restores its scroll position");
+        rotate(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,Configuration.ORIENTATION_PORTRAIT);
+
+        runOnMainSync(()->current.locate(room));
+        click("remove-"+room.id);
+        SystemClock.sleep(2250);
+        check(!selected(room.id) && main(()->current.map.camera.zoom)==1,
+                "removing a room cancels its delayed camera move");
+    }
+    private int roomFill(Campus.Room room){
+        return main(()->{
+            CampusMap map=current.map;
+            android.graphics.Bitmap pixels=android.graphics.Bitmap.createBitmap(map.getWidth(),map.getHeight(),android.graphics.Bitmap.Config.ARGB_8888);
+            map.draw(new android.graphics.Canvas(pixels));
+            int x=Math.round(map.camera.screenX(room.x+room.width*.25f));
+            int y=Math.round(map.camera.screenY(room.y+room.height*.25f));
+            int color=pixels.getPixel(x,y);
+            pixels.recycle();
+            return color;
+        });
     }
     private void setSearchText(String text){
         long deadline=SystemClock.uptimeMillis()+5500;

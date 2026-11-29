@@ -22,17 +22,17 @@ APK debug nằm ở `app/build/outputs/apk/debug/app-debug.apk`.
 - Mở **Tìm phòng**. Gõ tên tòa, tên môn hoặc mã phòng, có thể bỏ dấu tiếng Việt. Chạm một kết quả để định vị, hoặc nhấn **Lọc bản đồ** để xem tất cả kết quả ngay trên sơ đồ. **Bộ lọc** kết hợp loại phòng và trạng thái trong khung giờ đang xem. **Xóa lọc** khôi phục toàn bộ phòng.
 - Chạm hoặc vuốt thanh **Phòng đã chọn**. Chạm mã để định vị, **×** để bỏ chọn hoặc **Lịch phòng** để xem sức chứa và cả bốn khung giờ. Lịch có lớp và phòng bảo trì không nhận đặt. Nhấn **Đặt phòng** ở một giờ trống rồi **Xác nhận**. Mở **Lịch của tôi** để xem hoặc hủy một lịch đã đặt.
 - **Gấp/mở** đưa về bìa giấy in tên Moony, Wormtail, Padfoot và Prongs. Chạm vào bìa để mở. **Toàn cảnh** đưa camera về vừa khung bằng hoạt ảnh và giữ lựa chọn cùng bộ lọc. **Chú thích** mở bảng ký hiệu hai hàng ở góc dưới bản đồ. Bạn vẫn có thể kéo và chọn phòng bên ngoài bảng. Nhấn lại để đóng, hoặc chọn **Trải tất cả** để mở cả sáu khu và trở về toàn cảnh.
-- Bộ lọc làm mờ các phòng ngoài điều kiện và giữ danh sách đang chọn. Định vị một mục ngoài điều kiện sẽ xóa bộ lọc để hiện rõ phòng.
+- Bộ lọc làm mờ các phòng ngoài điều kiện và giữ danh sách đang chọn. Phòng đã chọn nằm ngoài bộ lọc có nền đỏ nhạt và vẫn có dấu ✓. Chạm lại phòng đó để bỏ chọn. Định vị một mục ngoài điều kiện sẽ xóa bộ lọc để hiện rõ phòng.
 
 ## Dữ liệu và kiến trúc
 
-| Nhóm môn | Mã | Số phòng |
+| Khu trên bản đồ | Mã | Số phòng |
 | --- | --- | ---: |
 | Tháp Thiên văn | TV | 20 |
-| Tháp Bùa chú | BC | 28 |
+| Cánh Bùa chú | BC | 28 |
 | Hầm Độc dược | DD | 24 |
-| Thư viện Hogwarts | TL | 26 |
-| Nhà kính Thảo dược | NK | 24 |
+| Thư viện | TL | 26 |
+| Nhà kính | NK | 24 |
 | Cánh Biến hình | BH | 28 |
 
 Mỗi tiền tố trong bảng xác định một khu trên bản đồ. Đại Sảnh có bốn dãy bàn và bàn giáo viên, sân trong có hành lang vòm, Tháp Thiên văn có cầu thang xoắn cạnh dãy phòng, thư viện có gian đọc trung tâm, nhà kính gồm ba dãy nối bằng hành lang. Tìm TV-103 để xem dấu giày dừng ở trụ thang và đi tiếp khi nhịp thang nối tới chiếu nghỉ. Dấu chân đi theo tuyến hành lang riêng của từng mặt bằng đến cửa phòng.
@@ -55,9 +55,11 @@ Không gian bản đồ rộng 520, cao 650 đơn vị. Với mỗi trục, `scr
 
 Khi chạm, View đổi ngược tọa độ pixel về tọa độ bản đồ rồi kiểm tra biên từng phòng. Hàm vẽ và hàm hit-test dùng chung hình học, kể cả độ rộng khác nhau giữa các phòng. Khe tường và lối đi không chọn phòng. Cử chỉ đã kéo quá ngưỡng hoặc có nhiều con trỏ không kích hoạt chọn ở lần nhấc tay cuối.
 
-Bản khắc lâu đài được giải mã một lần cho mỗi View. Giấy, nếp gấp và tường được ghi trước vào `Picture`. Phần nền dùng ảnh đệm 1040 × 1300 khi kéo, thu phóng hoặc khi mức zoom dưới 3,1×. Từ 3,1× trở lên, nền trở lại dạng vector khi camera dừng. Ở chế độ phóng gần, số phòng và ký hiệu vẫn được vẽ bằng vector, chỉ các khu và ô phòng trong vùng nhìn thấy mới cần vẽ. Khi cả sáu mặt bằng mở ở mức zoom tới 1,5×, không có phòng đang chọn và màu theo ca đã ổn định, ứng dụng còn giữ ảnh đệm của toàn cảnh để chỉ phải vẽ thêm dấu chân mèo. Thao tác làm mới trạng thái sẽ đánh dấu ảnh đệm cần cập nhật. Lớp vẽ tái sử dụng `Paint`, `Path`, hình học và chuỗi số phòng. Khi Mrs Norris tuần tra trong vùng nhìn thấy, bản đồ được vẽ lại mỗi 80 ms. Chọn phòng, gấp bản đồ hoặc chuyển cửa sổ sẽ dừng tuần tra. Các hoạt ảnh chỉ đường và đổi màu theo ca chạy trong thời gian giới hạn.
+Khi xoay màn hình, Activity mới dùng lại bản khắc, mặt bằng và ảnh đệm đã cấp phát. Khi Android tạo lại tiến trình, ứng dụng dựng lại lớp vẽ từ dữ liệu phòng và trạng thái đã lưu. Nền giấy và kiến trúc dùng chung bản ghi vector và ảnh nền 1040 × 1300. Khi trạng thái phòng và nếp gấp ổn định, lớp vẽ có thể dùng lại một ảnh mặt bằng 1560 × 1950 cho nhiều khung hình liên tiếp. Ảnh này gồm màu phòng, ký hiệu, số phòng và nội thất theo mức zoom. Thay đổi phòng chọn, bộ lọc, ca học, nếp gấp hoặc mức chi tiết sẽ cập nhật ảnh khi cần. Dấu chân và nhãn phòng được vẽ riêng nên vẫn chuyển động khi kéo bản đồ. Ở mức phóng lớn, lớp vẽ lấy lại chi tiết từ vector khi dừng kéo. Trong lúc mở từng khu hoặc đổi màu theo ca, Canvas vẽ trực tiếp các phòng trong vùng nhìn thấy. Khi bìa đóng hẳn, Canvas chỉ vẽ bìa.
 
-`LinkedHashSet` giữ mã phòng đã chọn theo thứ tự và chống trùng. Mỗi lịch đã đặt được lưu trong `SharedPreferences` với khóa gồm mã phòng và khung giờ. Khi xoay máy, Bundle lưu lựa chọn, tìm kiếm, bộ lọc, giờ học, trạng thái gấp/mở và Bottom Sheet, mức zoom, tâm nhìn cùng chi tiết phòng đang xem. Chế độ ngang chuyển bảng điều khiển sang trái để nhường không gian cho bản đồ.
+Lớp vẽ tái sử dụng `Paint`, `Path`, vùng cắt và dữ liệu hình học. Khi Mrs Norris tuần tra trong vùng nhìn thấy, bản đồ cập nhật mỗi 80 ms. Chọn phòng, gấp bản đồ hoặc chuyển cửa sổ sẽ dừng tuần tra. Các hoạt ảnh chỉ đường và đổi màu theo ca chạy trong thời gian giới hạn.
+
+`LinkedHashSet` giữ mã phòng đã chọn theo thứ tự và chống trùng. Mỗi lịch đã đặt được lưu trong `SharedPreferences` với khóa gồm mã phòng và khung giờ. Khi xoay máy, Bundle lưu lựa chọn, tìm kiếm, bộ lọc, giờ học, trạng thái gấp/mở và Bottom Sheet, vị trí cuộn của danh sách, mức zoom, tâm nhìn và hộp thoại đang mở, kể cả bảng chọn giờ học. Chế độ ngang chuyển bảng điều khiển sang trái để nhường không gian cho bản đồ.
 
 ## Kiểm thử và minh họa
 

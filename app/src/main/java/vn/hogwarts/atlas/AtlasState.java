@@ -37,6 +37,11 @@ final class AtlasState {
     }
     void cancel(Campus.Room room, int at) { reserved[room.ordinal][at] = false; bookings.edit().remove(key(room, at)).apply(); }
     void clearFilters() { type = status = -1; search(""); }
+    Campus.Room lastSelected(){
+        String last=null;
+        for(String id:selected)last=id;
+        return campus.byId.get(last);
+    }
     void toggle(Campus.Room room) { if (!selected.remove(room.id)) selected.add(room.id); }
     void save(Bundle b) {
         b.putInt("slot", slot); b.putInt("type", type); b.putInt("status", status); b.putString("query", query);

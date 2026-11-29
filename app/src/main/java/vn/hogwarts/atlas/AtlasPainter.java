@@ -19,26 +19,44 @@ import java.util.Arrays;
 /** Engraved architecture is recorded once. Only the rooms, selection and trail change. */
 final class AtlasPainter {
     static final int PAPER=0xfff7efdd, INK=0xff332e27, SEPIA=0xff796b56, FAINT=0xffccbea5,
-            WINE=0xff712238, GREEN=0xff4d6750, TEAL=0xff385e65;
+            WINE=0xff712238, MUTED_WINE=0xff815f67, GREEN=0xff4d6750, TEAL=0xff385e65;
     static final int[] WASH={0xffc5d8bd,0xffe7bd79,0xffc4bed0,0xff92bbce};
     private final Paint pen = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Rect viewport = new Rect();
     private final Path path = new Path();
     private final Picture plate = new Picture();
     private final Bitmap overviewPlate;
-    private final Bitmap overviewRooms;
-    private final Canvas overviewCanvas;
-    private final float[] spread={1,1,1,1,1,1};
-    private boolean overviewValid;
+    // One bounded bitmap for static room geometry, independent of the camera position.
+    private static final int PLAN_SCALE=3;
+    static final float FURNITURE_ZOOM=3.1f;
+    private final Bitmap planBitmap;
+    private final Canvas planCanvas;
+    private int cachedMask=-1;
+    private float cachedDetail;
 
-    void invalidateOverview(){overviewValid=false;}
+    void invalidatePlan(){cachedMask=-1;}
 
-    void drawRoomOverview(Canvas canvas,AtlasState state){
-        if(!overviewValid){
-            draw(overviewCanvas,state,null,1,1,spread,state.slot,1,false,false);
-            overviewValid=true;
+    void drawPlan(Canvas c,AtlasState state,float zoom,float scale,float[] opened,int mask,
+                  int oldSlot,float phase,boolean moving){
+        boolean cacheable=(scale<=PLAN_SCALE || (moving && scale<=PLAN_SCALE*3)) && phase>=1;
+        if(cacheable){
+            for(int i=0;i<opened.length;i++){
+                float target=(mask & (1<<i))==0?0:1;
+                if(opened[i]!=target){cacheable=false;break;}
+            }
         }
-        canvas.drawBitmap(overviewRooms,null,plateBounds,paperPaint);
+        if(!cacheable){
+            drawLayers(c,state,zoom,opened,oldSlot,phase,moving);
+            return;
+        }
+        // Room numbers and furniture appear at two distinct zoom thresholds.
+        float detail=zoom>=FURNITURE_ZOOM?FURNITURE_ZOOM:zoom>=MapCamera.ROOM_DETAIL_ZOOM?MapCamera.ROOM_DETAIL_ZOOM:1;
+        if(cachedMask!=mask || cachedDetail!=detail){
+            drawLayers(planCanvas,state,detail,opened,state.slot,1,true);
+            cachedMask=mask;
+            cachedDetail=detail;
+        }
+        c.drawBitmap(planBitmap,null,plateBounds,paperPaint);
     }
     private final RectF plateBounds=new RectF(0,0,Campus.WIDTH,Campus.HEIGHT);
     private final Paint paperPaint=new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -65,9 +83,11 @@ final class AtlasPainter {
         drawPlate(c, campus);
         plate.endRecording();
         overviewPlate=Bitmap.createBitmap((int)Campus.WIDTH*2,(int)Campus.HEIGHT*2,Bitmap.Config.ARGB_8888);
-        overviewRooms=Bitmap.createBitmap(overviewPlate.getWidth(),overviewPlate.getHeight(),Bitmap.Config.ARGB_8888);
-        overviewCanvas=new Canvas(overviewRooms);
-        overviewCanvas.scale(2,2);
+        planBitmap=Bitmap.createBitmap((int)Campus.WIDTH*PLAN_SCALE,(int)Campus.HEIGHT*PLAN_SCALE,Bitmap.Config.ARGB_8888);
+        overviewPlate.setHasAlpha(false);
+        planBitmap.setHasAlpha(false);
+        planCanvas=new Canvas(planBitmap);
+        planCanvas.scale(PLAN_SCALE,PLAN_SCALE);
         Canvas preview=new Canvas(overviewPlate);
         preview.scale(2,2);
         preview.drawPicture(plate);
@@ -250,10 +270,13 @@ final class AtlasPainter {
     private void drawPlate(Canvas c,Campus campus){
         c.drawColor(PAPER);
         Random rng=new Random(394);
-        for(int i=0;i<5800;i++){
+        float[] grain=new float[5800*4];
+        for(int i=0;i<grain.length;i+=4){
             float x=rng.nextFloat()*520,y=rng.nextFloat()*650;
-            line(c,x,y,x+1.5f,y+.2f,0x18794c32,.6f);
+            grain[i]=x;grain[i+1]=y;grain[i+2]=x+1.5f;grain[i+3]=y+.2f;
         }
+        color(0x18794c32);pen.setStrokeWidth(.6f);
+        c.drawLines(grain,pen);
         box(c,7,7,506,636,0,SEPIA,1);box(c,10,10,500,630,0,FAINT,.65f);
         for(int i=15;i<504;i+=6){
             line(c,i,7,i,9,SEPIA,.5f);line(c,i,643,i,641,SEPIA,.5f);
@@ -491,20 +514,19 @@ final class AtlasPainter {
         int ink=matched?WINE:SEPIA;
         if(w.index==Campus.DUNGEON){
             float x=Campus.STAIR_X,y=Campus.STAIR_Y;
-            box(c,x-48,y-9,96,18,PAPER,ink,.85f);
+            box(c,x-w.tabHalfWidth,y-Campus.STAIR_HALF_HEIGHT,2*w.tabHalfWidth,2*Campus.STAIR_HALF_HEIGHT,PAPER,ink,.85f);
             for(int i=0;i<4;i++)line(c,x-43+i*2,y-4+i*2,x-33,y-4+i*2,ink,.85f);
             label(c,w.name,x+6,y+4,12,BOLD,ink);
             return;
         }
         float tx=w.mid(),ty=w.y-7;
-        pen.setTypeface(BOLD); pen.setTextSize(13.5f);
-        float half=pen.measureText(w.name)/2+8;
+        float half=w.tabHalfWidth;
         polygon(c,PAPER,SEPIA,tx-half-4,ty-5,tx-half,ty-15,tx+half,ty-15,
                 tx+half+4,ty-5,tx+half,ty+4,tx-half,ty+4);
         label(c,w.name,tx,ty,13.5f,BOLD,ink);
     }
-    void draw(Canvas c,AtlasState state,Campus.Room focus,float trail,float zoom,float[] opened,int oldSlot,float phase,boolean showStaircase,boolean moving){
-        if(moving || zoom<3.1f)c.drawBitmap(overviewPlate,null,plateBounds,paperPaint);
+    private void drawLayers(Canvas c,AtlasState state,float zoom,float[] opened,int oldSlot,float phase,boolean moving){
+        if(moving || zoom<FURNITURE_ZOOM)c.drawBitmap(overviewPlate,null,plateBounds,paperPaint);
         else c.drawPicture(plate);
         c.getClipBounds(viewport);
         boolean filtered=state.type>=0||state.status>=0||!state.query.isEmpty();
@@ -543,12 +565,11 @@ final class AtlasPainter {
                 }
                 c.drawPicture(roofs[wing.index]);c.restore();
             }
-            if(!matched && wing.index!=Campus.DUNGEON){
+            if(!matched && t<1 && wing.index!=Campus.DUNGEON){
                 color(0x8aefe0c4);c.drawRect(wing.x-1,wing.y-1,wing.x+wing.w+1,wing.y+wing.h+1,pen);
             }
             tab(c,wing,matched);
         }
-        if(focus!=null && opened[focus.wing.index]>.95f)footprints(c,focus,trail,showStaircase);
     }
     private int channel(int from,int to,int shift,float phase){
         int a=(WASH[from]>>shift)&255, b=(WASH[to]>>shift)&255;
@@ -558,7 +579,9 @@ final class AtlasPainter {
         boolean detailed=zoom>=MapCamera.ROOM_DETAIL_ZOOM;
         float x=r.x,y=r.y,w=r.width,h=r.height;
         int ink=visible?INK:FAINT;
-        box(c,x,y,w,h,selected?WINE:visible?wash:0xffe6dac0,selected?WINE:ink,selected?1.5f:.8f);
+        int fill=visible?wash:0xffe6dac0;
+        if(selected)fill=visible?WINE:MUTED_WINE;
+        box(c,x,y,w,h,fill,selected?WINE:ink,selected?1.5f:.8f);
         // Door openings face the corridor. At reading scale show the hinged leaf.
         if(r.doorSide==0 || r.doorSide==2){
             float doorY=r.doorSide==2?y+h:y;
@@ -585,7 +608,7 @@ final class AtlasPainter {
         if(detailed){
             float size=Math.min(7.8f, Math.min(w*.30f,h*.62f));
             label(c,r.number,x+w*.60f,cy+size*.32f,size,SANS,mark);
-            if(zoom<3.1f)return;
+            if(zoom<FURNITURE_ZOOM)return;
             // Rows of shelves at the library, benches in the labs, a lectern in a classroom.
             if(r.type==2) {
                 line(c,x+w-3,y+2,x+w-3,y+h-2,ink,.55f);
@@ -639,7 +662,7 @@ final class AtlasPainter {
         }
     }
 
-    private void footprints(Canvas c, Campus.Room room,float fraction,boolean showStaircase) {
+    void footprints(Canvas c, Campus.Room room,float fraction,boolean showStaircase) {
         float[] route=room.route;
         float total=0;
         for(int i=2;i<route.length;i+=2)total+=(float)Math.hypot(route[i]-route[i-2],route[i+1]-route[i-1]);

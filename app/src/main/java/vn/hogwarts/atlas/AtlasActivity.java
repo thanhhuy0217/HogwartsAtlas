@@ -1,7 +1,6 @@
 package vn.hogwarts.atlas;
 
 import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.res.Configuration;
 import android.graphics.Typeface;
 import android.os.Bundle;
@@ -21,6 +20,7 @@ public final class AtlasActivity extends Activity {
     Ui ui;
     AtlasState state;
     CampusMap map;
+    private AtlasPainter painter;
     AtlasDialogs dialogs;
     private TextView filters, slotButton, count, clear, search;
     private TimeTurner timeTurner;
@@ -28,6 +28,7 @@ public final class AtlasActivity extends Activity {
     private int shownSlot=-1;
     private LinearLayout sheet, header;
     private GridLayout legend;
+    private TextView legendFilterNote;
     private boolean landscape;
     boolean expanded;
     String storeName="hogwarts-schedule";
@@ -58,7 +59,9 @@ public final class AtlasActivity extends Activity {
         LinearLayout canvasArea=ui.column();
         canvasArea.setBackgroundColor(AtlasPainter.PAPER);
         layout.addView(canvasArea,landscape?new LinearLayout.LayoutParams(0,-1,1):new LinearLayout.LayoutParams(-1,0,1));
-        map=new CampusMap(this,state,room->{state.toggle(room); if(state.selected.contains(room.id))map.trail(room);else map.clearFocusRing(); refresh();});
+        painter=(AtlasPainter)getLastNonConfigurationInstance();
+        if(painter==null)painter=new AtlasPainter(getResources(),state.campus);
+        map=new CampusMap(this,state,painter,room->{state.toggle(room); if(state.selected.contains(room.id))map.trail(room); refresh();});
         FrameLayout mapFrame=new FrameLayout(this);
         canvasArea.addView(mapFrame,new LinearLayout.LayoutParams(-1,0,1));
         mapFrame.addView(map);
@@ -84,7 +87,11 @@ public final class AtlasActivity extends Activity {
         if(saved==null) map.restoreLeaves(Campus.ALL_LEAVES);
         map.fold(saved!=null && saved.getBoolean("folded"),false);
         refresh();
-        if(saved!=null) dialogs.restore(saved);
+        if(saved!=null){
+            ScrollView list=sheet.findViewWithTag("selected-list");
+            if(list!=null)list.post(()->list.scrollTo(0,saved.getInt("sheetScroll")));
+            dialogs.restore(saved);
+        }
     }
     private void setLegendOpen(boolean open){
         legend.setVisibility(open?View.VISIBLE:View.GONE);
@@ -121,6 +128,9 @@ public final class AtlasActivity extends Activity {
         ui.pad(spread,4,0,4,0);
         spread.setOnClickListener(v->{setLegendOpen(false);map.spread();});
         panel.addView(spread,new GridLayout.LayoutParams(GridLayout.spec(1),GridLayout.spec(2)));
+        legendFilterNote=ui.text("Phòng mờ nằm ngoài bộ lọc",12,MUTED,false);
+        ui.pad(legendFilterNote,4,0,4,4);
+        panel.addView(legendFilterNote,new GridLayout.LayoutParams(GridLayout.spec(2),GridLayout.spec(0,3)));
         return panel;
     }
     private void mapTool(LinearLayout row,int icon,String label,String tag,Runnable handler,boolean caption){
@@ -164,9 +174,7 @@ public final class AtlasActivity extends Activity {
         LinearLayout meta=ui.row();
         ui.pad(meta,16,0,8,0);
         count=ui.text("",12,MUTED,true); meta.addView(count,ui.flex());
-        slotButton=action(meta,"","slot",()->new AlertDialog.Builder(this).setTitle("Giờ học mẫu").setItems(Campus.SLOTS,(dialog,i)->{
-            state.slot=i; refresh();
-        }).show());
+        slotButton=action(meta,"","slot",dialogs::slots);
         timeTurner=new TimeTurner(ui.dp(24));
         slotButton.setCompoundDrawables(timeTurner,null,null,null);
         slotButton.setCompoundDrawablePadding(ui.dp(6));
@@ -210,6 +218,7 @@ public final class AtlasActivity extends Activity {
         updateClock();
         boolean filtered=state.type>=0 || state.status>=0 || !state.query.isEmpty();
         clear.setVisibility(filtered?View.VISIBLE:View.GONE);
+        legendFilterNote.setVisibility(filtered?View.VISIBLE:View.GONE);
         String label=state.type>=0?Campus.TYPES[state.type]:"";
         if(state.status>=0)label+=(label.isEmpty()?"":" · ")+Campus.STATES[state.status];
         filters.setText(label.isEmpty()?"Bộ lọc":label);
@@ -217,7 +226,8 @@ public final class AtlasActivity extends Activity {
         filters.setEllipsize(android.text.TextUtils.TruncateAt.END);
         search.setText(state.query.isEmpty()?"Tìm phòng":state.query);
         search.setSingleLine();search.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        map.invalidate(); buildSheet();
+        map.showSelection(state.lastSelected());
+        buildSheet();
     }
     void locate(Campus.Room r) {
         if(!state.matches(r)) state.clearFilters();
@@ -228,21 +238,18 @@ public final class AtlasActivity extends Activity {
         View rule=new View(this); rule.setBackgroundColor(BORDER);sheet.addView(rule,new LinearLayout.LayoutParams(-1,ui.dp(1)));
         LinearLayout tab=ui.row(); ui.pad(tab,16,0,16,0);
         tab.setTag("sheet");tab.setFocusable(true);
-        String last=null;
-        for(String id:state.selected)last=id;
-        map.showSelection(state.campus.byId.get(last));
+        Campus.Room current=state.lastSelected();
         android.widget.ImageView pin=new android.widget.ImageView(this);
         pin.setImageResource(R.drawable.atlas_pin);pin.setColorFilter(WINE);
         pin.setBackground(ui.shape(CHIP,12,0));ui.pad(pin,9,9,9,9);
         LinearLayout.LayoutParams pinParams=new LinearLayout.LayoutParams(ui.dp(38),ui.dp(38));
         pinParams.rightMargin=ui.dp(10);tab.addView(pin,pinParams);
-        Campus.Room current=state.campus.byId.get(last);
         LinearLayout lines=ui.column();
         String heading=current==null?"Chọn phòng trên bản đồ":current.id+"  ·  "+current.name;
         TextView top=ui.text(heading,16,INK,true);
         top.setMaxLines(1);top.setEllipsize(android.text.TextUtils.TruncateAt.END);
         lines.addView(top);
-        String summary=last==null?"Chạm một ô phòng để xem lịch.":Campus.STATES[state.status(current,state.slot)]+"  ·  "+state.selected.size()+" phòng đã chọn";
+        String summary=current==null?"Chạm một ô phòng để xem lịch.":Campus.STATES[state.status(current,state.slot)]+"  ·  "+state.selected.size()+" phòng đã chọn";
         lines.addView(ui.text(summary,12,MUTED,false));
         tab.addView(lines,ui.flex());
         tab.addView(ui.text(expanded?"▾":"▴",17,WINE,true));
@@ -266,7 +273,7 @@ public final class AtlasActivity extends Activity {
         int height=state.selected.isEmpty()?48:max;
         sheet.addView(scroll,new LinearLayout.LayoutParams(-1,ui.dp(height)));
         LinearLayout list=ui.column();ui.pad(list,8,0,8,0);scroll.addView(list);
-        if(last==null){action(list,"Mở danh mục phòng","directory",()->dialogs.search());return;}
+        if(current==null){action(list,"Mở danh mục phòng","directory",()->dialogs.search());return;}
         ArrayList<String> ids=new ArrayList<>(state.selected);
         for(int i=ids.size()-1;i>=0;i--){
             Campus.Room r=state.campus.byId.get(ids.get(i));
@@ -275,9 +282,9 @@ public final class AtlasActivity extends Activity {
             room.setMaxLines(2);ui.pad(room,4,0,4,0); room.setFocusable(true);
             room.setContentDescription("Định vị "+r.id+" "+r.name);room.setOnClickListener(v->locate(r)); row.addView(room,ui.flex());
             action(row,"Lịch phòng","detail-"+r.id,()->dialogs.detail(r));
-            action(row,"×","remove-"+r.id,()->{state.selected.remove(r.id);map.clearFocusRing();refresh();}).setContentDescription("Bỏ chọn "+r.id);
+            action(row,"×","remove-"+r.id,()->{state.selected.remove(r.id);refresh();}).setContentDescription("Bỏ chọn "+r.id);
             list.addView(row,new LinearLayout.LayoutParams(-1,ui.dp(52)));
-            if(r.id.equals(last)) dialogs.roomCard(list,r);
+            if(r==current) dialogs.roomCard(list,r);
         }
     }
     private void addStatusFilters(){
@@ -296,8 +303,14 @@ public final class AtlasActivity extends Activity {
             row.addView(item,new LinearLayout.LayoutParams(0,ui.dp(40),1));
         }
     }
+    @Override public Object onRetainNonConfigurationInstance(){
+        // The drawings contain no Activity or View references. Room state is restored separately.
+        return painter;
+    }
     @Override public void onSaveInstanceState(Bundle b) {
         super.onSaveInstanceState(b);state.save(b); b.putBoolean("expanded",expanded);
+        ScrollView list=sheet.findViewWithTag("selected-list");
+        if(list!=null)b.putInt("sheetScroll",list.getScrollY());
         b.putBoolean("legendOpen",legend.getVisibility()==View.VISIBLE);
         b.putInt("leaves",map.openMask);b.putBoolean("folded",map.folded);b.putFloatArray("pose",map.savePose());dialogs.save(b);
     }

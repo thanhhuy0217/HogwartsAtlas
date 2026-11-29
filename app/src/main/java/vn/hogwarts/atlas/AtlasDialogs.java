@@ -44,6 +44,12 @@ final class AtlasDialogs {
     private void note(LinearLayout col,String text){
         TextView v=ui.text(text,14,AtlasActivity.MUTED,false);ui.pad(v,0,4,0,5);col.addView(v);
     }
+    void slots(){
+        show("slots",new AlertDialog.Builder(host).setTitle("Giờ học mẫu").setItems(Campus.SLOTS,(dialog,i)->{
+            state.slot=i;
+            host.refresh();
+        }));
+    }
     void filters(){filterForm(state.type,state.status);}
     private RadioGroup choices(LinearLayout col,String heading,String[] options,int initial) {
         note(col,heading);RadioGroup group=new RadioGroup(host);col.addView(group);
@@ -178,6 +184,7 @@ final class AtlasDialogs {
     void restore(Bundle b){
         Campus.Room room=state.campus.byId.get(b.getString("room"));
         switch(b.getString("page","")){
+            case "slots": slots();break;
             case "detail": if(room!=null)detail(room);break;
             case "confirm": if(room!=null)confirm(room,b.getInt("pendingSlot"));break;
             case "filters": filterForm(b.getInt("draftType"),b.getInt("draftStatus"));break;

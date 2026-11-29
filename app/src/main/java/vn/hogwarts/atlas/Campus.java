@@ -16,22 +16,26 @@ final class Campus {
     // Stable schedule and booking indices for room numbers 101 through 128.
     static final int ID_STRIDE=28;
     static final int ALL_LEAVES=(1<<6)-1;
-    static final float STAIR_X=263, STAIR_Y=514;
+    static final float STAIR_X=263, STAIR_Y=514, STAIR_HALF_HEIGHT=9;
     static final int HALL_X=281, HALL_Y=446, COURT_X=239, COURT_Y=316;
     static final int BRIDGE_X=320, BRIDGE_Y=245, LANDING_Y=216;
     // Each public passage starts at the Great Hall and ends at a wing entrance.
     static final class Wing {
         final String name;
-        final int index, roomCount, x,y,w,h;
+        final int index, roomCount, tabHalfWidth, x,y,w,h;
         final float[] passage;
         final ArrayList<Room> rooms=new ArrayList<>();
-        Wing(int index,String name,int roomCount,int x,int y,int w,int h,float... passage){
-            this.index=index;this.name=name;this.roomCount=roomCount;this.x=x;this.y=y;this.w=w;this.h=h;this.passage=passage;
+        Wing(int index,String name,int roomCount,int tabHalfWidth,int x,int y,int w,int h,float... passage){
+            this.index=index;this.name=name;this.roomCount=roomCount;this.tabHalfWidth=tabHalfWidth;this.x=x;this.y=y;this.w=w;this.h=h;this.passage=passage;
         }
         boolean body(float px,float py){return px>=x && px<=x+w && py>=y && py<=y+h;}
         boolean tab(float px,float py){
-            if(index==DUNGEON)return Math.abs(px-STAIR_X)<=40 && Math.abs(py-STAIR_Y)<=14;
-            return px>=x-4 && px<=x+w+4 && py>=y-21 && py<y;
+            if(index==DUNGEON)return Math.abs(px-STAIR_X)<=tabHalfWidth && Math.abs(py-STAIR_Y)<=STAIR_HALF_HEIGHT;
+            float dy=py-(y-22);
+            if(dy<0 || dy>19)return false;
+            // Sloped ends meet at the widest point, ten units below the top.
+            float extra=4*(dy<=10?dy/10:(19-dy)/9);
+            return Math.abs(px-mid())<=tabHalfWidth+extra;
         }
         float glasshouseLeft(int house){return x+2+house*(w-4)/3f;}
         float glasshouseWidth(){return (w-4)/3f-3;}
@@ -39,12 +43,12 @@ final class Campus {
         int bit(){return 1<<index;}
     }
     final Wing[] wings={
-        new Wing(ASTRONOMY,"Tháp Thiên văn",20,275,110,120,97,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,BRIDGE_X,COURT_Y,BRIDGE_X,BRIDGE_Y,BRIDGE_X,LANDING_Y,335,LANDING_Y,335,207),
-        new Wing(CHARMS,"Cánh Bùa chú",28,112,226,194,80,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,209,316,209,306),
-        new Wing(DUNGEON,"Hầm Độc dược",24,70,540,218,99,HALL_X,HALL_Y,COURT_X,HALL_Y,239,484,STAIR_X,484,STAIR_X,STAIR_Y,STAIR_X,528,179,528,179,540),
-        new Wing(LIBRARY,"Thư viện",26,309,509,178,130,HALL_X,HALL_Y,COURT_X,HALL_Y,239,486,398,486,398,509),
-        new Wing(GLASS,"Nhà kính",24,333,245,151,114,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,321,316,321,302,333,302),
-        new Wing(SCHOOL,"Cánh Biến hình",28,55,436,158,76,HALL_X,HALL_Y,COURT_X,HALL_Y,239,474,213,474)
+        new Wing(ASTRONOMY,"Tháp Thiên văn",20,58,275,110,120,97,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,BRIDGE_X,COURT_Y,BRIDGE_X,BRIDGE_Y,BRIDGE_X,LANDING_Y,335,LANDING_Y,335,207),
+        new Wing(CHARMS,"Cánh Bùa chú",28,53,112,226,194,80,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,209,316,209,306),
+        new Wing(DUNGEON,"Hầm Độc dược",24,48,70,540,218,99,HALL_X,HALL_Y,COURT_X,HALL_Y,239,484,STAIR_X,484,STAIR_X,STAIR_Y,STAIR_X,528,179,528,179,540),
+        new Wing(LIBRARY,"Thư viện",26,36,309,509,178,130,HALL_X,HALL_Y,COURT_X,HALL_Y,239,486,398,486,398,509),
+        new Wing(GLASS,"Nhà kính",24,38,333,245,151,114,HALL_X,HALL_Y,COURT_X,HALL_Y,COURT_X,COURT_Y,321,316,321,302,333,302),
+        new Wing(SCHOOL,"Cánh Biến hình",28,58,55,436,158,76,HALL_X,HALL_Y,COURT_X,HALL_Y,239,474,213,474)
     };
     static final class Room {
         final Wing wing;

@@ -23,6 +23,16 @@ final class CampusMap extends View {
     private Campus.Room focused;
     private boolean showStaircase;
     private long locateStart, patrolElapsed, lastPatrolFrame;
+    private boolean patrolFramePending;
+    private final Runnable patrolTick=()->{
+        patrolFramePending=false;
+        invalidate();
+    };
+    private void pausePatrol(){
+        if(patrolFramePending)removeCallbacks(patrolTick);
+        patrolFramePending=false;
+        lastPatrolFrame=0;
+    }
     private float[] pendingPose;
     private ValueAnimator foldAnimation;
     private float coverAmount;
@@ -31,7 +41,12 @@ final class CampusMap extends View {
     private Campus.Room labeledRoom;
     private String labelText;
     void showSelection(Campus.Room room){
-        painter.invalidateOverview();
+        painter.invalidatePlan();
+        if(focused!=null && !state.selected.contains(focused.id)){
+            stopLocate();
+            cancelAnimation();
+            clearFocusRing();
+        }
         labeledRoom=room;
         labelText=room==null ? "" : room.id+" · "+Campus.STATES[state.status(room,state.slot)];
         if(displayedSlot!=state.slot){
@@ -60,7 +75,11 @@ final class CampusMap extends View {
     boolean isOpen(Campus.Wing w){return (openMask&w.bit())!=0;}
     void setLeaf(Campus.Wing w,boolean open){
         if(open)openMask|=w.bit();else openMask&=~w.bit();
-        if(!open && focused!=null && focused.wing==w)clearFocusRing();
+        if(!open && focused!=null && focused.wing==w){
+            stopLocate();
+            cancelAnimation();
+            clearFocusRing();
+        }
         int i=w.index;
         if(leafMotion[i]!=null)leafMotion[i].cancel();
         float target=open?1:0;
@@ -96,11 +115,11 @@ final class CampusMap extends View {
         focused=room;locateStart=android.os.SystemClock.uptimeMillis();invalidate();
     }
 
-    CampusMap(Context context, AtlasState state, Listener listener) {
+    CampusMap(Context context, AtlasState state, AtlasPainter painter, Listener listener) {
         super(context);
         this.state = state;
         displayedSlot=oldSlot=state.slot;
-        painter = new AtlasPainter(context.getResources(),state.campus);
+        this.painter = painter;
         this.listener = listener;
         slop = ViewConfiguration.get(context).getScaledTouchSlop();
         setBackgroundColor(AtlasPainter.PAPER);
@@ -129,6 +148,11 @@ final class CampusMap extends View {
 
     @Override protected void onDraw(Canvas canvas) {
         super.onDraw(canvas);
+        if(coverAmount==1){
+            pausePatrol();
+            painter.leaves(canvas,getWidth(),getHeight(),coverAmount);
+            return;
+        }
         canvas.save();
         canvas.translate(camera.tx, camera.ty);
         canvas.scale(camera.scale(), camera.scale());
@@ -136,21 +160,22 @@ final class CampusMap extends View {
         boolean dungeon=focused!=null && focused.wing.index==Campus.DUNGEON;
         float trail = Math.min(1, (now - locateStart) / (showStaircase?2100f:dungeon?1450f:700f));
         float phase=Math.max(0,Math.min(1,(now-slotChanged-260)/540f));
-        boolean fullPlan=camera.zoom<=1.5f && focused==null && state.selected.isEmpty() && phase>=1;
-        for(float amount:leafAmount)fullPlan &= amount==1;
-        if(fullPlan)painter.drawRoomOverview(canvas,state);
-        else {
-            boolean moving=(pointerA!=-1 && (dragged || usedMultiple)) || (animation!=null && animation.isRunning());
-            painter.draw(canvas,state,focused,trail,camera.zoom,leafAmount,oldSlot,phase,showStaircase,moving);
-        }
+        boolean moving=(pointerA!=-1 && (dragged || usedMultiple)) || (animation!=null && animation.isRunning());
+        painter.drawPlan(canvas,state,camera.zoom,camera.scale(),leafAmount,openMask,oldSlot,phase,moving);
+        if(focused!=null && leafAmount[focused.wing.index]>.95f)
+            painter.footprints(canvas,focused,trail,showStaircase);
         if(coverAmount==0 && state.selected.isEmpty() && hasWindowFocus() && isShown()
                 && camera.screenX(311)>0 && camera.screenX(220)<getWidth()
                 && camera.screenY(448)>0 && camera.screenY(370)<getHeight()){
             if(lastPatrolFrame!=0)patrolElapsed+=Math.min(120,now-lastPatrolFrame);
             lastPatrolFrame=now;
             painter.patrol(canvas,patrolElapsed);
-            postInvalidateDelayed(80);
-        }else lastPatrolFrame=0;
+            // Gesture and camera frames already repaint the moving map.
+            if(!moving && !patrolFramePending){
+                patrolFramePending=true;
+                postDelayed(patrolTick,80);
+            }
+        }else pausePatrol();
         if(phase<1)postInvalidateOnAnimation();
         if (focused != null && trail < 1) postInvalidateOnAnimation();
         canvas.restore();
@@ -161,7 +186,7 @@ final class CampusMap extends View {
 
     @Override public void onWindowFocusChanged(boolean hasFocus){
         super.onWindowFocusChanged(hasFocus);
-        lastPatrolFrame=0;
+        if(!hasFocus)pausePatrol();
         invalidate();
     }
 
@@ -240,7 +265,8 @@ final class CampusMap extends View {
                     if(leaf!=null)setLeaf(leaf,!isOpen(leaf));
                     else {
                         Campus.Room room = state.campus.hit(hitX, hitY);
-                        if (room != null && isOpen(room.wing) && leafAmount[room.wing.index] > .98f && state.matches(room)) {
+                        if (room != null && isOpen(room.wing) && leafAmount[room.wing.index] > .98f
+                                && (state.matches(room) || state.selected.contains(room.id))) {
                             listener.onRoom(room);
                         }
                     }
@@ -341,6 +367,7 @@ final class CampusMap extends View {
     }
 
     @Override protected void onDetachedFromWindow() {
+        pausePatrol();
         cancelAnimation();
         if(foldAnimation!=null)foldAnimation.cancel();
         stopLocate();
