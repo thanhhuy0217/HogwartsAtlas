@@ -1,5 +1,9 @@
 # Bản đồ Đạo Tặc · Hogwarts Atlas
 
+## Video demo nộp bài
+
+**[▶ Xem video demo trên YouTube](https://www.youtube.com/watch?v=_Y49Iexsll8)** · 4 phút 11 giây
+
 Đồ án Android Java cho đề tài 5, sơ đồ phòng học trong khuôn viên trường đại học. Dữ liệu mô phỏng một học viện bậc đại học hư cấu lấy cảm hứng từ Hogwarts, có phòng học, phòng thực hành và thư viện. Khi khởi động, màn hình Sơ đồ phòng học hiển thị mặt bằng cả sáu khu trên một Canvas. Có thể mở bìa Đạo Tặc bằng nút Gấp/mở. Người dùng tìm phòng, xem giờ học, đặt hoặc hủy phòng trống và tra lại lịch của mình. Có 150 phòng tương tác trên một Canvas. Toàn bộ dữ liệu là giả lập ngoại tuyến cho một ngày thứ Hai với bốn khung giờ.
 
 ## Chạy
@@ -70,7 +74,7 @@ Lớp vẽ tái sử dụng `Paint`, `Path`, vùng cắt và dữ liệu hình h
 
 Bộ kiểm thử dùng kho đặt phòng riêng, gửi cử chỉ thật qua Android Instrumentation và kiểm tra kết quả qua giao diện cùng trạng thái ứng dụng. Kết quả thành công in ra `PASS`.
 
-[Xem video thao tác trên Pixel 8](https://www.youtube.com/watch?v=_Y49Iexsll8) · [Xem toàn cảnh](docs/ban-do.png) · [Bìa gấp](docs/bia-gap.png) · [Lịch phòng](docs/lich-phong.png)
+[Xem toàn cảnh](docs/ban-do.png) · [Bìa gấp](docs/bia-gap.png) · [Lịch phòng](docs/lich-phong.png)
 
 <details>
 <summary>Thông tin tranh minh họa</summary>
